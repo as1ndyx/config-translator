@@ -1,4 +1,4 @@
-// Package tests проверяет первый этап транслятора варианта №22.
+// Package tests проверяет транслятор варианта №22.
 package tests
 
 import (
@@ -32,13 +32,13 @@ func TestParseValues(t *testing.T) {
 	}
 }
 
-// TestParseErrors запрещает конструкции вне грамматики этапа 1.
+// TestParseErrors запрещает конструкции вне грамматики языка.
 func TestParseErrors(t *testing.T) {
 	inputs := []string{
 		"", " ", "1", "-1.0", "+1.0", ".5", "1.0e2", "1.0 2.0",
 		"{a1=1.}", "{я=1.}", "{a:1.}", "{a=1.,b=2.}", "{a=1.;}",
 		"{a=}", "{a=1.", "{a=1.}}", "[]", `"text"`, "# comment\n{}",
-		"{a=1. a=2.}", "{a={b=1. b=2.}}", "var a = 1.; {}", "?(a)",
+		"{a=1. a=2.}", "{a={b=1. b=2.}}", "?(a)",
 	}
 	for _, input := range inputs {
 		t.Run(input, func(t *testing.T) {

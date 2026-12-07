@@ -1,4 +1,4 @@
-// Package app содержит CLI первого этапа домашней работы.
+// Package app содержит CLI домашней работы.
 package app
 
 import (

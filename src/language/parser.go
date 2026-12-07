@@ -2,19 +2,37 @@
 package language
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
-	"strings"
 
 	"github.com/alecthomas/participle/v2"
 	"github.com/alecthomas/participle/v2/lexer"
 )
 
-// Value задаёт альтернативы грамматики этапа 1: число или словарь.
+// Document содержит объявления констант и одно итоговое значение.
+type Document struct {
+	Declarations []*Declaration `parser:"@@*"`
+	Result       *Value         `parser:"@@"`
+}
+
+// Declaration объявляет константу до итогового значения документа.
+type Declaration struct {
+	Pos   lexer.Position
+	Name  string `parser:"'var' @Ident '='"`
+	Value *Value `parser:"@@ ';'"`
+}
+
+// Reference хранит имя константы и позицию обращения к ней.
+type Reference struct {
+	Pos  lexer.Position
+	Name string `parser:"'?' '(' @Ident ')'"`
+}
+
+// Value задаёт число, словарь или подстановку ранее объявленной константы.
 type Value struct {
-	Number *string     `parser:"  @Number"`
-	Object *Dictionary `parser:"| @@"`
+	Number    *string     `parser:"  @Number"`
+	Object    *Dictionary `parser:"| @@"`
+	Reference *Reference  `parser:"| @@"`
 }
 
 // Dictionary описывает словарь с произвольной вложенностью.
@@ -29,58 +47,21 @@ type Entry struct {
 	Value *Value `parser:"@@"`
 }
 
-var grammar = participle.MustBuild[Value](
+var grammar = participle.MustBuild[Document](
 	participle.Lexer(lexer.MustSimple([]lexer.SimpleRule{
 		{Name: "whitespace", Pattern: `[ \t\r\n]+`},
 		{Name: "Number", Pattern: `[0-9]+\.[0-9]*`},
 		{Name: "Ident", Pattern: `[_a-zA-Z]+`},
-		{Name: "Punct", Pattern: `[{}=]`},
+		{Name: "Punct", Pattern: `[{}=;?()]`},
 	})),
 )
 
 // Parse разбирает весь stdin; лишние токены и неверный синтаксис запрещены.
-// Этап 1: объявления var и обращения ?(имя) пока не поддерживаются.
+// Этап 2: константы вычисляются последовательно в отдельном окружении документа.
 func Parse(input io.Reader) (any, error) {
 	tree, err := grammar.Parse("stdin", input)
 	if err != nil {
 		return nil, fmt.Errorf("синтаксическая ошибка: %w", err)
 	}
 	return tree.evaluate()
-}
-
-// evaluate преобразует узел в JSON-совместимое значение без потери точности.
-func (v *Value) evaluate() (any, error) {
-	if v.Number != nil {
-		return normalizeNumber(*v.Number), nil
-	}
-	return v.Object.evaluate()
-}
-
-// normalizeNumber убирает ведущие нули и дополняет дробную часть для JSON.
-func normalizeNumber(raw string) json.Number {
-	integer, fraction, _ := strings.Cut(raw, ".")
-	integer = strings.TrimLeft(integer, "0")
-	if integer == "" {
-		integer = "0"
-	}
-	if fraction == "" {
-		fraction = "0"
-	}
-	return json.Number(integer + "." + fraction)
-}
-
-// evaluate собирает словарь и запрещает неоднозначные повторные имена.
-func (d *Dictionary) evaluate() (map[string]any, error) {
-	result := make(map[string]any)
-	for _, entry := range d.Entries {
-		if _, exists := result[entry.Name]; exists {
-			return nil, fmt.Errorf("%s: повторное имя %q", entry.Pos, entry.Name)
-		}
-		value, err := entry.Value.evaluate()
-		if err != nil {
-			return nil, err
-		}
-		result[entry.Name] = value
-	}
-	return result, nil
 }
