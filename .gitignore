@@ -8,3 +8,4 @@ out/
 .vscode/
 *.swp
 .config-translator-*
+/result.json

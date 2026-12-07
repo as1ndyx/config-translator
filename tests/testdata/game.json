@@ -1,0 +1,9 @@
+{
+  "player": {
+    "health": 100.0,
+    "speed": 3.5
+  },
+  "world": {
+    "gravity": 9.81
+  }
+}

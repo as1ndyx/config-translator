@@ -1,0 +1,7 @@
+{
+  "calibration": {
+    "offset": 0.25,
+    "scale": 1.005
+  },
+  "frequency": 100.0
+}
